@@ -127,8 +127,7 @@ jobs:
           images: ${{ secrets.DOCKERHUB_USERNAME }}/weknora-support-auth
           tags: |
             type=ref,event=branch
-            type=sha
-            type=raw,value=v0.9.0-support-${{ github.sha }}
+            type=sha,format=short,prefix=v0.9.0-support-
 
       - name: Build support auth image
         uses: docker/build-push-action@v7
@@ -273,8 +272,7 @@ jobs:
           images: ${{ secrets.DOCKERHUB_USERNAME }}/weknora-app
           tags: |
             type=ref,event=branch
-            type=sha
-            type=raw,value=v0.9.0-support-${{ github.sha }}
+            type=sha,format=short,prefix=v0.9.0-support-
 
       - name: Prepare version info
         id: version
