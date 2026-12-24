@@ -5,6 +5,7 @@ on:
       - "v*"
     branches:
       - main
+      - codex/support-connector
   workflow_dispatch:
 
 concurrency:
