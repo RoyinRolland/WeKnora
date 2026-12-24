@@ -1388,7 +1388,8 @@ export default {
       ima: '同步腾讯 IMA 知识库中的文档、笔记与文件（暂不支持 AI 会话与视频解析）',
       rss: '同步 RSS / Atom 订阅源中的文章',
       gitlab: '同步 GitLab 项目中的文件',
-      seafile: '同步 Seafile 资料库中的目录与文件'
+      seafile: '同步 Seafile 资料库中的目录与文件',
+      support: '同步深信服 Support 案例库'
     },
     connector: {
       feishu: '飞书',
@@ -1402,7 +1403,20 @@ export default {
       ima: '腾讯 IMA',
       rss: 'RSS / Atom 订阅',
       gitlab: 'GitLab',
-      seafile: 'Seafile'
+      seafile: 'Seafile',
+      support: 'Support 案例库'
+    },
+    support: {
+      title: 'Support 登录与产品线',
+      productLines: '产品线 ID',
+      productLinesHint: '多个产品线用英文逗号分隔，例如 33,34。',
+      loginStatus: 'Support 登录状态',
+      loggedIn: '已登录，后端同步会话有效',
+      loginRequired: '请点击扫码登录，管理员微信扫码后再继续。',
+      productLineRequired: '请填写至少一个 Support 产品线 ID。',
+      scan: '扫码登录',
+      rescan: '重新扫码',
+      loginFailed: 'Support 登录服务不可用'
     },
     logDetail: {
       startTime: '开始时间',

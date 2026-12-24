@@ -8,6 +8,10 @@ import {
   triggerSync,
   validateConnection,
   validateCredentials,
+  createSupportAuthSession,
+  getSupportAuthStatus,
+  getSupportAuthQr,
+  reauthSupportAuth,
   listResources,
   resolveResourceAncestors,
   deleteDataSource,
@@ -32,6 +36,10 @@ const { t } = useI18n()
 const isEdit = computed(() => !!props.dataSource)
 const step = ref(0)
 const submitting = ref(false)
+const supportSessionId = ref('')
+const supportAuthStatus = ref('')
+const supportQrBase64 = ref('')
+let supportPollTimer: ReturnType<typeof setInterval> | null = null
 
 // In edit mode the credential "configured?" flag travels on the main
 // DataSource response (DataSource.credentials.credentials.configured —
@@ -156,7 +164,61 @@ function removeRssAuthHeader(idx: number) {
 }
 
 function needsConnectionTest(): boolean {
+  if (form.value.type === 'support') return supportAuthStatus.value !== 'authenticated'
   return !(isEdit.value && credentialsConfigured.value && !replaceCredentialsMode.value)
+}
+
+function stopSupportPolling() {
+  if (supportPollTimer !== null) {
+    clearInterval(supportPollTimer)
+    supportPollTimer = null
+  }
+}
+
+async function loadSupportAuthQr() {
+  if (!supportSessionId.value) return
+  const res = await getSupportAuthQr(supportSessionId.value)
+  const data = res?.data || res
+  supportQrBase64.value = String(data?.image_base64 || '')
+}
+
+async function refreshSupportAuthStatus() {
+  if (!supportSessionId.value) return
+  const res = await getSupportAuthStatus(supportSessionId.value)
+  const data = res?.data || res
+  supportAuthStatus.value = String(data?.status || '')
+  if (supportAuthStatus.value === 'authenticated') {
+    stopSupportPolling()
+    testResult.value = 'success'
+    testErrorMsg.value = ''
+  } else if (supportAuthStatus.value === 'auth_required') {
+    await loadSupportAuthQr()
+  }
+}
+
+async function startSupportLogin() {
+  stopSupportPolling()
+  try {
+    const res = await createSupportAuthSession(props.kbId)
+    const data = res?.data || res
+    supportSessionId.value = String(data?.session_id || '')
+    form.value.config.settings.auth_session_id = supportSessionId.value
+    supportAuthStatus.value = String(data?.status || 'auth_required')
+    await loadSupportAuthQr()
+    supportPollTimer = setInterval(() => { void refreshSupportAuthStatus() }, 3000)
+  } catch (e: any) {
+    supportAuthStatus.value = 'error'
+    MessagePlugin.error(e?.message || t('datasource.support.loginFailed'))
+  }
+}
+
+async function reauthSupportLogin() {
+  if (!supportSessionId.value) return startSupportLogin()
+  stopSupportPolling()
+  await reauthSupportAuth(supportSessionId.value)
+  supportAuthStatus.value = 'auth_required'
+  await loadSupportAuthQr()
+  supportPollTimer = setInterval(() => { void refreshSupportAuthStatus() }, 3000)
 }
 
 function hydrateConfluenceCredentialsFromSettings() {
@@ -772,6 +834,9 @@ const connectorDefs = computed<ConnectorDef[]>(() => [
       { key: 'api_token', labelKey: 'datasource.seafile.apiToken', placeholder: '', secret: true, hintKey: 'datasource.seafile.apiTokenHint' },
     ],
   },
+  {
+    type: 'support', available: true, docUrl: '', permissionDocUrl: '', permissionPageUrl: '', requiredPermissions: [], fields: [],
+  },
 ])
 
 
@@ -806,6 +871,7 @@ let drawerSession = 0
 let tempDsPromise: Promise<string> | null = null
 
 watch(visible, async (v) => {
+  if (!v) stopSupportPolling()
   // Both edges start a new session: opening begins one, closing ends it.
   drawerSession++
   // A create from the session that was just left is not something a session
@@ -885,6 +951,10 @@ watch(visible, async (v) => {
       }
     }
     tempDsId.value = props.dataSource.id
+    if (form.value.type === 'support') {
+      supportSessionId.value = String(form.value.config.settings.auth_session_id || '')
+      if (supportSessionId.value) void refreshSupportAuthStatus()
+    }
   } else {
     replaceCredentialsMode.value = false
     credentialsConfigured.value = false
@@ -897,6 +967,9 @@ watch(visible, async (v) => {
       conflict_strategy: 'overwrite',
       sync_deletions: true,
     }
+    supportSessionId.value = ''
+    supportAuthStatus.value = ''
+    supportQrBase64.value = ''
   }
 })
 
@@ -938,6 +1011,12 @@ function selectType(def: ConnectorDef) {
   form.value.type = def.type
   form.value.name = t(`datasource.connector.${def.type}`)
   form.value.config.credentials = def.type === "confluence" ? { edition: "server" } : {}
+  if (def.type === 'support') {
+    form.value.config.settings = {
+      ...form.value.config.settings,
+      product_line_ids: '33',
+    }
+  }
   if (isFeishuFamilyConnector(def.type)) {
     form.value.config.settings.parse_mode = form.value.config.settings.parse_mode || 'blocks'
   } else {
@@ -1266,6 +1345,17 @@ function validateRssFeedUrls(): boolean {
 function validateStep1Fields(): boolean {
   syncRssAuthHeadersToCredentials()
   if (!validateRssFeedUrls()) return false
+  if (form.value.type === 'support') {
+    if (!String(form.value.config.settings.product_line_ids || '').trim()) {
+      MessagePlugin.warning(t('datasource.support.productLineRequired'))
+      return false
+    }
+    if (supportAuthStatus.value !== 'authenticated') {
+      MessagePlugin.warning(t('datasource.support.loginRequired'))
+      return false
+    }
+    return true
+  }
   if (isEdit.value && credentialsConfigured.value && !replaceCredentialsMode.value) {
     return true
   }
@@ -1284,6 +1374,11 @@ function validateStep1Fields(): boolean {
 async function nextStep() {
   if (step.value === 1) {
     if (!validateStep1Fields()) return
+    if (form.value.type === 'support') {
+      step.value++
+      loadResources()
+      return
+    }
     if (needsConnectionTest() && testResult.value !== 'success') {
       await testConnection()
       if ((testResult.value as string) !== 'success') return
@@ -1722,6 +1817,40 @@ const drawerConfirmText = computed(() => {
             spellcheck="false"
           />
           <p class="form-desc">{{ t('datasource.field.feedUrlsHint') }}</p>
+        </div>
+      </section>
+
+      <section v-if="form.type === 'support'" class="setting-drawer__section">
+        <h4 class="setting-drawer__section-title">{{ t('datasource.support.title') }}</h4>
+        <div class="form-item">
+          <label class="form-label required">{{ t('datasource.support.productLines') }}</label>
+          <t-input
+            v-model="form.config.settings.product_line_ids"
+            placeholder="33,34,35"
+            autocomplete="off"
+          />
+          <p class="form-desc">{{ t('datasource.support.productLinesHint') }}</p>
+        </div>
+        <div class="form-item support-login-panel">
+          <label class="form-label">{{ t('datasource.support.loginStatus') }}</label>
+          <p class="form-desc">
+            {{ supportAuthStatus === 'authenticated' ? t('datasource.support.loggedIn') : t('datasource.support.loginRequired') }}
+          </p>
+          <img
+            v-if="supportQrBase64 && supportAuthStatus !== 'authenticated'"
+            :src="`data:image/png;base64,${supportQrBase64}`"
+            alt="Support 登录二维码"
+            width="220"
+            height="220"
+          />
+          <div>
+            <t-button theme="primary" @click="startSupportLogin">
+              {{ supportAuthStatus === 'auth_required' ? t('datasource.support.rescan') : t('datasource.support.scan') }}
+            </t-button>
+            <t-button v-if="supportSessionId" variant="outline" @click="reauthSupportLogin">
+              {{ t('datasource.support.rescan') }}
+            </t-button>
+          </div>
         </div>
       </section>
 

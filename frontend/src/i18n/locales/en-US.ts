@@ -8302,7 +8302,20 @@ export default {
       rss: 'RSS / Atom Feed',
       ima: 'Tencent IMA',
       gitlab: 'GitLab',
-      seafile: 'Seafile'
+      seafile: 'Seafile',
+      support: 'Support cases'
+    },
+    support: {
+      title: 'Support login and product lines',
+      productLines: 'Product line IDs',
+      productLinesHint: 'Separate multiple product line IDs with commas, for example 33,34.',
+      loginStatus: 'Support login status',
+      loggedIn: 'Logged in. The backend sync session is active.',
+      loginRequired: 'Scan the QR code with an administrator WeChat account before continuing.',
+      productLineRequired: 'Enter at least one Support product line ID.',
+      scan: 'Scan to log in',
+      rescan: 'Scan again',
+      loginFailed: 'Support login service is unavailable'
     },
     connectorDesc: {
       feishu: 'Sync documents, spreadsheets and files from Feishu Wiki',
@@ -8316,7 +8329,8 @@ export default {
       rss: 'Sync articles from RSS / Atom feeds',
       ima: 'Sync documents, notes and files from Tencent IMA knowledge bases (AI sessions and video parses are not supported)',
       gitlab: 'Sync files from GitLab projects',
-      seafile: 'Sync folders and files from Seafile libraries'
+      seafile: 'Sync folders and files from Seafile libraries',
+      support: 'Sync cases from Sangfor Support'
     },
     drive: {
       folderTokenLabel: 'Drive folder token',

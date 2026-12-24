@@ -320,6 +320,10 @@ func RegisterDataSourceRoutes(
 
 		// Validate credentials without persistence (for "Test Connection" button) — Admin+
 		ds.POST("/validate-credentials", g.Admin(), handler.ValidateCredentials)
+		ds.POST("/support-auth/sessions", g.Admin(), handler.SupportAuthCreate)
+		ds.GET("/support-auth/sessions/:session_id", g.Admin(), handler.SupportAuthStatus)
+		ds.GET("/support-auth/sessions/:session_id/qr", g.Admin(), handler.SupportAuthQR)
+		ds.POST("/support-auth/sessions/:session_id/reauth", g.Admin(), handler.SupportAuthReauth)
 
 		// CRUD operations
 		ds.POST("", g.Admin(), handler.CreateDataSource)

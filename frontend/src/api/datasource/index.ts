@@ -121,6 +121,22 @@ export function validateCredentials(type: string, credentials: Record<string, an
   return post('/api/v1/datasource/validate-credentials', { type, credentials })
 }
 
+export function createSupportAuthSession(kbId: string) {
+  return post('/api/v1/datasource/support-auth/sessions', { kb_id: kbId })
+}
+
+export function getSupportAuthStatus(sessionId: string) {
+  return get(`/api/v1/datasource/support-auth/sessions/${encodeURIComponent(sessionId)}`)
+}
+
+export function getSupportAuthQr(sessionId: string) {
+  return get(`/api/v1/datasource/support-auth/sessions/${encodeURIComponent(sessionId)}/qr`)
+}
+
+export function reauthSupportAuth(sessionId: string) {
+  return post(`/api/v1/datasource/support-auth/sessions/${encodeURIComponent(sessionId)}/reauth`, {})
+}
+
 // listResources lists selectable resources for a data source. Pass parentId to
 // lazily load the direct children of a resource (e.g. expanding a Feishu wiki
 // space/node), which avoids traversing the whole tree up front.

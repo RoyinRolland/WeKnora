@@ -43,6 +43,7 @@ const (
 	ConnectorTypeGitLab      = "gitlab"
 	ConnectorTypeIMA         = "ima"
 	ConnectorTypeSeafile     = "seafile"
+	ConnectorTypeSupport     = "support"
 
 	// Sync modes
 	SyncModeIncremental = "incremental"

@@ -318,6 +318,14 @@ var ConnectorMetadataRegistry = map[string]ConnectorMetadata{
 		AuthType:     "token",
 		Capabilities: []string{"incremental", "hierarchical", "deletion_sync"},
 	},
+	types.ConnectorTypeSupport: {
+		Type:         types.ConnectorTypeSupport,
+		Name:         "Support 案例库",
+		Description:  "Sync published support cases from the Support portal",
+		Priority:     14,
+		AuthType:     "custom",
+		Capabilities: []string{"incremental", "deletion_sync", "multi_product_line"},
+	},
 }
 
 // ListAvailableConnectors returns all available connector metadata
