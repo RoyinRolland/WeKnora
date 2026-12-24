@@ -42,7 +42,7 @@ jobs:
           file: docker/Dockerfile.app
           push: true
           platforms: linux/amd64
-          tags: ghcr.io/${{ github.repository_owner }}/weknora-app:${{ inputs.image_tag }}
+          tags: ghcr.io/royinrolland/weknora-app:${{ inputs.image_tag }}
           build-args: |
             WITH_ANYDOC=1
           cache-from: type=gha,scope=support-images-app
@@ -55,6 +55,6 @@ jobs:
           file: support-auth/Dockerfile
           push: true
           platforms: linux/amd64
-          tags: ghcr.io/${{ github.repository_owner }}/weknora-support-auth:${{ inputs.image_tag }}
+          tags: ghcr.io/royinrolland/weknora-support-auth:${{ inputs.image_tag }}
           cache-from: type=gha,scope=support-images-auth
           cache-to: type=gha,scope=support-images-auth,mode=max
