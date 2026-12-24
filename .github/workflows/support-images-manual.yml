@@ -25,6 +25,10 @@ jobs:
         with:
           ref: ${{ inputs.source_ref }}
 
+      - name: Resolve source revision
+        id: source
+        run: echo "short_sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -42,7 +46,9 @@ jobs:
           file: docker/Dockerfile.app
           push: true
           platforms: linux/amd64
-          tags: ghcr.io/royinrolland/weknora-app:${{ inputs.image_tag }}
+          tags: |
+            ghcr.io/royinrolland/weknora-app:${{ inputs.image_tag }}
+            ghcr.io/royinrolland/weknora-app:${{ inputs.image_tag }}-${{ steps.source.outputs.short_sha }}
           build-args: |
             WITH_ANYDOC=1
           cache-from: type=gha,scope=support-images-app
@@ -55,6 +61,8 @@ jobs:
           file: support-auth/Dockerfile
           push: true
           platforms: linux/amd64
-          tags: ghcr.io/royinrolland/weknora-support-auth:${{ inputs.image_tag }}
+          tags: |
+            ghcr.io/royinrolland/weknora-support-auth:${{ inputs.image_tag }}
+            ghcr.io/royinrolland/weknora-support-auth:${{ inputs.image_tag }}-${{ steps.source.outputs.short_sha }}
           cache-from: type=gha,scope=support-images-auth
           cache-to: type=gha,scope=support-images-auth,mode=max
