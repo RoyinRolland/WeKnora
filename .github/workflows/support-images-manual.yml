@@ -1,0 +1,58 @@
+name: Build Support Connector Images
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: WeKnora source tag or commit to build
+        required: true
+        default: v0.9.0-support
+      image_tag:
+        description: Docker image tag written to both images
+        required: true
+        default: v0.9.0-support
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout requested WeKnora source
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.source_ref }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PASSWORD }}
+
+      - name: Build WeKnora app
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/Dockerfile.app
+          push: true
+          platforms: linux/amd64
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/weknora-app:${{ inputs.image_tag }}
+          build-args: |
+            WITH_ANYDOC=1
+          cache-from: type=gha,scope=support-images-app
+          cache-to: type=gha,scope=support-images-app,mode=max
+
+      - name: Build Support auth service
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: support-auth/Dockerfile
+          push: true
+          platforms: linux/amd64
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/weknora-support-auth:${{ inputs.image_tag }}
+          cache-from: type=gha,scope=support-images-auth
+          cache-to: type=gha,scope=support-images-auth,mode=max
