@@ -29,6 +29,11 @@ function resolveFrontendCommit(): string {
 }
 
 const FRONTEND_COMMIT = resolveFrontendCommit()
+const FRONTEND_BASE_PATH = (() => {
+  const value = process.env.VITE_BASE_PATH?.trim() || '/'
+  if (value === '/') return value
+  return `/${value.replace(/^\/+|\/+$/g, '')}/`
+})()
 
 /** Dev parity with nginx: serve embed.html for /embed/:channelId (not the main SPA). */
 function embedHtmlDevFallback(): Plugin {
@@ -89,6 +94,8 @@ function pdfJsWasmAssets(): Plugin {
 }
 
 export default defineConfig({
+  // 生产环境由 admin-ui 以 /weknora/ 前缀反代；本地/上游默认仍使用根路径。
+  base: FRONTEND_BASE_PATH,
   define: {
     __FRONTEND_VERSION__: JSON.stringify(FRONTEND_VERSION),
     __FRONTEND_COMMIT__: JSON.stringify(FRONTEND_COMMIT),

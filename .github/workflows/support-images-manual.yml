@@ -90,6 +90,7 @@ jobs:
             ghcr.io/royinrolland/weknora-ui:${{ steps.source.outputs.immutable_tag }}
           build-args: |
             VITE_FRONTEND_COMMIT=${{ steps.source.outputs.source_sha }}
+            VITE_BASE_PATH=/weknora/
           cache-from: type=gha,scope=support-images-ui
           cache-to: type=gha,scope=support-images-ui,mode=max
 
