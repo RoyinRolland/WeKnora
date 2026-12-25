@@ -100,7 +100,6 @@ https://github.com/user-attachments/assets/de0e490a-e738-405e-bb3a-64b63edd7278
 git clone https://github.com/Tencent/WeKnora.git
 cd WeKnora
 cp .env.example .env    # 按需编辑 .env，详见文件内注释
-docker compose pull     # 拉取最新镜像
 docker compose up -d --build    # 使用本仓库源码构建并启动核心服务
 ```
 
@@ -133,7 +132,6 @@ app、UI 和扫码登录 sidecar；首次使用前请把 `SUPPORT_AUTH_SERVICE_T
 | `langfuse` | 链路追踪 (Langfuse) |
 
 ```bash
-docker compose --profile neo4j --profile minio pull
 docker compose --profile neo4j --profile minio up -d --build
 docker compose down     # 停止服务
 ```
