@@ -101,13 +101,18 @@ git clone https://github.com/Tencent/WeKnora.git
 cd WeKnora
 cp .env.example .env    # 按需编辑 .env，详见文件内注释
 docker compose pull     # 拉取最新镜像
-docker compose up -d    # 启动核心服务
+docker compose up -d --build    # 使用本仓库源码构建并启动核心服务
 ```
 
 启动成功后访问 **[http://localhost](http://localhost)**，按新手引导完成配置即可使用。带样例数据的完整上手流程见[快速上手](https://weknora.weixin.qq.com/docs/01-getting-started/03-quickstart)。
 
 > [!TIP]
 > 如需使用本地 Ollama 模型，请先运行 `ollama serve > /dev/null 2>&1 &`。Ollama 向量模型名、`OLLAMA_BASE_URL` 与内存说明见[配置文档](https://weknora.weixin.qq.com/docs/01-getting-started/04-configuration)。
+
+本 Support 分支的本地 Compose 是独立开发环境。`.env.example` 已配置 Support 连接器所需的
+app、UI 和扫码登录 sidecar；首次使用前请把 `SUPPORT_AUTH_SERVICE_TOKEN` 改成随机值。
+登录二维码只在管理台中扫码，扫码完成后可以关闭浏览器，登录状态保存在
+`support-auth-data` 卷中。
 
 | 服务 | 地址 |
 |------|------|
@@ -129,7 +134,7 @@ docker compose up -d    # 启动核心服务
 
 ```bash
 docker compose --profile neo4j --profile minio pull
-docker compose --profile neo4j --profile minio up -d
+docker compose --profile neo4j --profile minio up -d --build
 docker compose down     # 停止服务
 ```
 

@@ -54,6 +54,21 @@ jobs:
           cache-from: type=gha,scope=support-images-app
           cache-to: type=gha,scope=support-images-app,mode=max
 
+      - name: Build WeKnora frontend
+        uses: docker/build-push-action@v7
+        with:
+          context: ./frontend
+          file: frontend/Dockerfile
+          push: true
+          platforms: linux/amd64
+          tags: |
+            ghcr.io/royinrolland/weknora-ui:${{ inputs.image_tag }}
+            ghcr.io/royinrolland/weknora-ui:${{ inputs.image_tag }}-${{ steps.source.outputs.short_sha }}
+          build-args: |
+            VITE_FRONTEND_COMMIT=${{ steps.source.outputs.short_sha }}
+          cache-from: type=gha,scope=support-images-ui
+          cache-to: type=gha,scope=support-images-ui,mode=max
+
       - name: Build Support auth service
         uses: docker/build-push-action@v7
         with:
