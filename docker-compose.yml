@@ -34,7 +34,7 @@ services:
     restart: unless-stopped
 
   app:
-    image: ${WEKNORA_APP_IMAGE:-ghcr.io/royinrolland/weknora-app:v0.9.0-support-e61cb9753}
+    image: ${WEKNORA_APP_IMAGE:-ghcr.io/royinrolland/weknora-app:v0.9.0-support-4fa3020d1}
     platform: ${WEKNORA_APP_PLATFORM:-linux/amd64}
     build:
       context: .
@@ -423,7 +423,7 @@ services:
 
   # Support 微信扫码登录会话。浏览器状态保存到独立卷，app 只通过 Unix Socket 调用。
   support-auth:
-    image: ${WEKNORA_SUPPORT_AUTH_IMAGE:-ghcr.io/royinrolland/weknora-support-auth:v0.9.0-support-e61cb9753}
+    image: ${WEKNORA_SUPPORT_AUTH_IMAGE:-ghcr.io/royinrolland/weknora-support-auth:v0.9.0-support-4fa3020d1}
     platform: ${WEKNORA_SUPPORT_AUTH_PLATFORM:-linux/amd64}
     build:
       context: .
