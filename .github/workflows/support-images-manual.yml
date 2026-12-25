@@ -197,7 +197,7 @@ jobs:
           git -C env-repo add environments/dev/weknora-values.yaml environments/staging/weknora-values.yaml
           git -C env-repo commit -m "ci(weknora): 晋级非生产镜像 ${IMAGE_TAG}
 
-[env:dev:177-1-80-56.cpece301.ipd.brasiltelecom.net.br][agent:codex]"
+          [env:dev:177-1-80-56.cpece301.ipd.brasiltelecom.net.br][agent:codex]"
           git -C env-repo push --force-with-lease origin "HEAD:refs/heads/${branch}"
 
           body="$(cat <<EOF
