@@ -113,6 +113,14 @@ app、UI 和扫码登录 sidecar；首次使用前请把 `SUPPORT_AUTH_SERVICE_T
 登录二维码只在管理台中扫码，扫码完成后可以关闭浏览器，登录状态保存在
 `support-auth-data` 卷中。
 
+### GHCR 镜像与非生产晋级
+
+推送 `codex/support-connector` 后，GitHub Actions 会构建 UI、app 和 Support 登录
+sidecar 三个 GHCR 镜像，并生成 `v0.9.0-support-<源码短 SHA>` 不可变 tag。配置
+WeKnora 仓库 Secret `ENV_REPO_PAT`（需要读写 `tomturing/hci-platform-env` 的内容和
+Pull Request）后，流水线会自动创建或更新环境仓 promotion PR，仅修改 dev/staging 的
+`weknora-values.yaml`，不会自动修改 prod。生产晋级仍需人工在环境仓发起 PR。
+
 | 服务 | 地址 |
 |------|------|
 | Web UI | `http://localhost:18080` |

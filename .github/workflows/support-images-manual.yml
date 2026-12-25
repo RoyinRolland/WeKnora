@@ -1,16 +1,29 @@
 name: Build Support Connector Images
 
 on:
+  push:
+    branches:
+      - codex/support-connector
   workflow_dispatch:
     inputs:
       source_ref:
         description: WeKnora source tag or commit to build
-        required: true
-        default: v0.9.0-support
+        required: false
+        default: codex/support-connector
       image_tag:
-        description: Docker image tag written to both images
-        required: true
+        description: Docker image tag written to all Support images
+        required: false
         default: v0.9.0-support
+      promote_target:
+        description: Non-production environments to update in hci-platform-env
+        required: false
+        type: choice
+        options:
+          - both
+          - dev
+          - staging
+          - none
+        default: both
 
 permissions:
   contents: read
@@ -19,15 +32,26 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      source_sha: ${{ steps.source.outputs.source_sha }}
+      immutable_tag: ${{ steps.source.outputs.immutable_tag }}
     steps:
       - name: Checkout requested WeKnora source
         uses: actions/checkout@v6
         with:
-          ref: ${{ inputs.source_ref }}
+          ref: ${{ inputs.source_ref || github.sha }}
 
       - name: Resolve source revision
         id: source
-        run: echo "short_sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+        env:
+          IMAGE_TAG_BASE: ${{ inputs.image_tag || 'v0.9.0-support' }}
+        run: |
+          set -euo pipefail
+          source_sha="$(git rev-parse HEAD)"
+          short_sha="$(git rev-parse --short HEAD)"
+          echo "source_sha=${source_sha}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${short_sha}" >> "$GITHUB_OUTPUT"
+          echo "immutable_tag=${IMAGE_TAG_BASE}-${short_sha}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -47,8 +71,8 @@ jobs:
           push: true
           platforms: linux/amd64
           tags: |
-            ghcr.io/royinrolland/weknora-app:${{ inputs.image_tag }}
-            ghcr.io/royinrolland/weknora-app:${{ inputs.image_tag }}-${{ steps.source.outputs.short_sha }}
+            ghcr.io/royinrolland/weknora-app:${{ inputs.image_tag || 'v0.9.0-support' }}
+            ghcr.io/royinrolland/weknora-app:${{ steps.source.outputs.immutable_tag }}
           build-args: |
             WITH_ANYDOC=1
           cache-from: type=gha,scope=support-images-app
@@ -62,10 +86,10 @@ jobs:
           push: true
           platforms: linux/amd64
           tags: |
-            ghcr.io/royinrolland/weknora-ui:${{ inputs.image_tag }}
-            ghcr.io/royinrolland/weknora-ui:${{ inputs.image_tag }}-${{ steps.source.outputs.short_sha }}
+            ghcr.io/royinrolland/weknora-ui:${{ inputs.image_tag || 'v0.9.0-support' }}
+            ghcr.io/royinrolland/weknora-ui:${{ steps.source.outputs.immutable_tag }}
           build-args: |
-            VITE_FRONTEND_COMMIT=${{ steps.source.outputs.short_sha }}
+            VITE_FRONTEND_COMMIT=${{ steps.source.outputs.source_sha }}
           cache-from: type=gha,scope=support-images-ui
           cache-to: type=gha,scope=support-images-ui,mode=max
 
@@ -77,7 +101,128 @@ jobs:
           push: true
           platforms: linux/amd64
           tags: |
-            ghcr.io/royinrolland/weknora-support-auth:${{ inputs.image_tag }}
-            ghcr.io/royinrolland/weknora-support-auth:${{ inputs.image_tag }}-${{ steps.source.outputs.short_sha }}
+            ghcr.io/royinrolland/weknora-support-auth:${{ inputs.image_tag || 'v0.9.0-support' }}
+            ghcr.io/royinrolland/weknora-support-auth:${{ steps.source.outputs.immutable_tag }}
           cache-from: type=gha,scope=support-images-auth
           cache-to: type=gha,scope=support-images-auth,mode=max
+
+  promote-non-prod:
+    name: Promote WeKnora to non-production environments
+    runs-on: ubuntu-latest
+    needs: build
+    if: >-
+      needs.build.result == 'success' &&
+      (github.event_name == 'push' || inputs.promote_target != 'none')
+    permissions:
+      contents: read
+    steps:
+      - name: Check environment repository credential
+        id: credential
+        env:
+          ENV_REPO_PAT: ${{ secrets.ENV_REPO_PAT }}
+        run: |
+          if [[ -z "${ENV_REPO_PAT}" ]]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::未配置 ENV_REPO_PAT，跳过环境仓 WeKnora 自动晋级。"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout environment repository
+        if: steps.credential.outputs.enabled == 'true'
+        uses: actions/checkout@v6
+        with:
+          repository: tomturing/hci-platform-env
+          ref: main
+          path: env-repo
+          token: ${{ secrets.ENV_REPO_PAT }}
+
+      - name: Checkout WeKnora source
+        if: steps.credential.outputs.enabled == 'true'
+        uses: actions/checkout@v6
+        with:
+          path: source
+          ref: ${{ github.sha }}
+
+      - name: Update non-production WeKnora tags
+        if: steps.credential.outputs.enabled == 'true'
+        env:
+          PROMOTE_TARGET: ${{ inputs.promote_target || 'both' }}
+          IMAGE_TAG: ${{ needs.build.outputs.immutable_tag }}
+        run: |
+          set -euo pipefail
+          files=()
+          case "${PROMOTE_TARGET}" in
+            both)
+              files=(env-repo/environments/dev/weknora-values.yaml env-repo/environments/staging/weknora-values.yaml)
+              ;;
+            dev)
+              files=(env-repo/environments/dev/weknora-values.yaml)
+              ;;
+            staging)
+              files=(env-repo/environments/staging/weknora-values.yaml)
+              ;;
+            *)
+              echo "::error::无效的非生产晋级目标：${PROMOTE_TARGET}"
+              exit 1
+              ;;
+          esac
+          python3 source/scripts/promote_weknora_env.py --tag "${IMAGE_TAG}" $(printf -- '--file %q ' "${files[@]}")
+          git -C env-repo diff --check
+          if git -C env-repo diff --quiet; then
+            echo "changed=false" >> "$GITHUB_ENV"
+            echo "WeKnora 非生产环境已经是 ${IMAGE_TAG}，无需创建 promotion PR。"
+          else
+            echo "changed=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: Create or update environment promotion PR
+        if: steps.credential.outputs.enabled == 'true' && env.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.ENV_REPO_PAT }}
+          IMAGE_TAG: ${{ needs.build.outputs.immutable_tag }}
+          SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
+          PROMOTE_TARGET: ${{ inputs.promote_target || 'both' }}
+        run: |
+          set -euo pipefail
+          actor="$(gh api user --jq '.login')"
+          if [[ "${actor}" != "tomturing" ]]; then
+            echo "::error::ENV_REPO_PAT 必须属于环境仓 owner tomturing，当前为 ${actor}"
+            exit 1
+          fi
+          branch="ci/promote-weknora-non-prod"
+          git -C env-repo config user.name "github-actions[bot]"
+          git -C env-repo config user.email "github-actions[bot]@users.noreply.github.com"
+          git -C env-repo checkout -B "${branch}"
+          git -C env-repo add environments/dev/weknora-values.yaml environments/staging/weknora-values.yaml
+          git -C env-repo commit -m "ci(weknora): 晋级非生产镜像 ${IMAGE_TAG}
+
+[env:dev:177-1-80-56.cpece301.ipd.brasiltelecom.net.br][agent:codex]"
+          git -C env-repo push --force-with-lease origin "HEAD:refs/heads/${branch}"
+
+          body="$(cat <<EOF
+          ## WeKnora 非生产镜像晋级
+
+          本 PR 只更新 dev/staging 的 WeKnora UI、app、Support auth 三个不可变镜像 tag，
+          不修改 prod，不代表 ArgoCD 已部署完成。
+
+          - 源码提交：\`${SOURCE_SHA}\`
+          - 镜像 tag：\`${IMAGE_TAG}\`
+          - 目标环境：\`${PROMOTE_TARGET}\`
+          - 镜像仓库：\`ghcr.io/royinrolland/weknora-{ui,app,support-auth}\`
+
+          合并后由 ArgoCD 同步，需继续核验 WeKnora Pod 的实际镜像 tag。
+
+          [env:dev:177-1-80-56.cpece301.ipd.brasiltelecom.net.br][agent:codex]
+          EOF
+          )"
+          existing="$(gh pr list --repo tomturing/hci-platform-env --state open --head "${branch}" --base main --json url --jq '.[0].url')"
+          if [[ -n "${existing}" ]]; then
+            gh pr edit "${existing}" --repo tomturing/hci-platform-env \
+              --title "ci(weknora): 晋级非生产镜像 ${IMAGE_TAG}" --body "${body}"
+            echo "已更新环境仓 promotion PR：${existing}"
+          else
+            url="$(gh pr create --repo tomturing/hci-platform-env --head "${branch}" --base main \
+              --title "ci(weknora): 晋级非生产镜像 ${IMAGE_TAG}" --body "${body}")"
+            echo "已创建环境仓 promotion PR：${url}"
+          fi
