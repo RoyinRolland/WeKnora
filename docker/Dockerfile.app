@@ -7,7 +7,14 @@ ARG APK_MIRROR_ARG
 # switch the HTTP Debian source before the first apt request; otherwise the
 # mainland network may never reach deb.debian.org to install ca-certificates.
 RUN if [ -n "$APK_MIRROR_ARG" ]; then \
-        sed -i "s@deb.debian.org@${APK_MIRROR_ARG}@g" /etc/apt/sources.list.d/debian.sources; \
+        mirror_host="${APK_MIRROR_ARG#http://}"; \
+        mirror_host="${mirror_host#https://}"; \
+        sed -i \
+          -e "s@https://deb.debian.org@http://${mirror_host}@g" \
+          -e "s@http://deb.debian.org@http://${mirror_host}@g" \
+          -e "s@https://security.debian.org@http://${mirror_host}@g" \
+          -e "s@http://security.debian.org@http://${mirror_host}@g" \
+          /etc/apt/sources.list.d/debian.sources; \
     fi && \
     apt-get update && \
     apt-get install -y --no-install-recommends git python3 ca-certificates curl build-essential cmake pkg-config && \
@@ -38,7 +45,14 @@ ENV GOSUMDB=${GOSUMDB_ARG}
 
 # Install dependencies
 RUN if [ -n "$APK_MIRROR_ARG" ]; then \
-        sed -i "s@deb.debian.org@${APK_MIRROR_ARG}@g" /etc/apt/sources.list.d/debian.sources; \
+        mirror_host="${APK_MIRROR_ARG#http://}"; \
+        mirror_host="${mirror_host#https://}"; \
+        sed -i \
+          -e "s@https://deb.debian.org@http://${mirror_host}@g" \
+          -e "s@http://deb.debian.org@http://${mirror_host}@g" \
+          -e "s@https://security.debian.org@http://${mirror_host}@g" \
+          -e "s@http://security.debian.org@http://${mirror_host}@g" \
+          /etc/apt/sources.list.d/debian.sources; \
     fi && \
     apt-get update && \
     apt-get install -y git build-essential libsqlite3-dev curl
@@ -115,7 +129,14 @@ RUN useradd -m -s /bin/bash appuser
 
 # 先切换到本地镜像再安装 ca-certificates；否则大陆网络可能无法访问官方 Debian 源。
 RUN if [ -n "$APK_MIRROR_ARG" ]; then \
-        sed -i "s@deb.debian.org@${APK_MIRROR_ARG}@g" /etc/apt/sources.list.d/debian.sources; \
+        mirror_host="${APK_MIRROR_ARG#http://}"; \
+        mirror_host="${mirror_host#https://}"; \
+        sed -i \
+          -e "s@https://deb.debian.org@http://${mirror_host}@g" \
+          -e "s@http://deb.debian.org@http://${mirror_host}@g" \
+          -e "s@https://security.debian.org@http://${mirror_host}@g" \
+          -e "s@http://security.debian.org@http://${mirror_host}@g" \
+          /etc/apt/sources.list.d/debian.sources; \
     fi && \
     apt-get update && \
     apt-get install -y --no-install-recommends ca-certificates && \
