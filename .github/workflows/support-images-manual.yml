@@ -185,9 +185,9 @@ jobs:
           PROMOTE_TARGET: ${{ inputs.promote_target || 'both' }}
         run: |
           set -euo pipefail
-          actor="$(gh api user --jq '.login')"
-          if [[ "${actor}" != "tomturing" ]]; then
-            echo "::error::ENV_REPO_PAT 必须属于环境仓 owner tomturing，当前为 ${actor}"
+          can_push="$(gh api repos/tomturing/hci-platform-env --jq '.permissions.push // false')"
+          if [[ "${can_push}" != "true" ]]; then
+            echo "::error::ENV_REPO_PAT 没有 tomturing/hci-platform-env 的 push 权限"
             exit 1
           fi
           branch="ci/promote-weknora-non-prod"
