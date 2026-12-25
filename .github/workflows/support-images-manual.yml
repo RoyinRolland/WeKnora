@@ -193,6 +193,7 @@ jobs:
           branch="ci/promote-weknora-non-prod"
           git -C env-repo config user.name "github-actions[bot]"
           git -C env-repo config user.email "github-actions[bot]@users.noreply.github.com"
+          git -C env-repo fetch origin "refs/heads/${branch}:refs/remotes/origin/${branch}" || true
           git -C env-repo checkout -B "${branch}"
           git -C env-repo add environments/dev/weknora-values.yaml environments/staging/weknora-values.yaml
           git -C env-repo commit -m "ci(weknora): 晋级非生产镜像 ${IMAGE_TAG}
