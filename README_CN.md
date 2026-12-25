@@ -115,8 +115,8 @@ app、UI 和扫码登录 sidecar；首次使用前请把 `SUPPORT_AUTH_SERVICE_T
 
 | 服务 | 地址 |
 |------|------|
-| Web UI | `http://localhost` |
-| 后端 API | `http://localhost:8080` |
+| Web UI | `http://localhost:18080` |
+| 后端 API | `http://localhost:18081` |
 | 链路追踪 (Langfuse) | `http://localhost:3000` |
 
 ### 可选服务
